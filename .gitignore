@@ -20,3 +20,11 @@ __pycache__/
 # 本地临时/探测目录
 .probe/
 tmp/
+
+# Additional local secret files
+.env.*
+!.env.example
+*.pem
+*.key
+wb_login_result.json.*
+wb_intl_login_result.json.*
