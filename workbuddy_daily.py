@@ -804,7 +804,13 @@ def refresh_one(rt, at=""):
     d = r.json()
     inner = d.get("data") or {}
     if d.get("code") == 0 and inner.get("accessToken"):
-        return inner["accessToken"], inner.get("refreshToken") or rt
+        new_at = inner["accessToken"]
+        new_rt = inner.get("refreshToken") or rt
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            for secret in (new_at, new_rt):
+                if isinstance(secret, str) and secret:
+                    print("::add-mask::" + secret.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"), flush=True)
+        return new_at, new_rt
     return None, str(d.get("msg", ""))[:120]
 
 
