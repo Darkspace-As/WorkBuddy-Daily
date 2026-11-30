@@ -51,7 +51,7 @@ def send_sms(phone):
     print("[2/5] 发送短信验证码到 %s ..." % phone)
     try:
         r = requests.post(SEND_SMS_URL, headers=_headers(), json={"phone": phone},
-                          timeout=20, verify=False)
+                          timeout=20, verify=True)
         d = r.json()
     except Exception as e:
         print("  ⚠️ 发送请求异常: %s" % str(e)[:80])
@@ -76,7 +76,7 @@ def login(phone, sms_code):
     try:
         r = requests.post(LOGIN_URL, headers=_headers(),
                           json={"login_method": "phone", "phone": phone, "sms_code": sms_code},
-                          timeout=30, verify=False)
+                          timeout=30, verify=True)
         d = r.json()
     except Exception as e:
         print("  ❌ 登录请求异常: %s" % str(e)[:80])
@@ -168,7 +168,7 @@ def verify_rt(rt, at=""):
             if uid:
                 headers["X-User-Id"] = uid
         r = requests.post(REFRESH_URL, headers=headers,
-                          json={}, timeout=20, verify=False)
+                          json={}, timeout=20, verify=True)
         d = r.json()
         inner = d.get("data") or {}
         if d.get("code") == 0 and inner.get("accessToken"):
