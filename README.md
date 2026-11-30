@@ -830,3 +830,13 @@ available for personal users」（2026-10-07 实测口径）。脚本会**自动
 <div align="center">
   <sub>L0NE-6 · DAILY SIGNAL &nbsp;|&nbsp; 点个 <b>Star</b>，让下一轮自动化有迹可循 ✨</sub>
 </div>
+
+
+## 本 Fork 的公开仓库安全部署
+
+- 仅在 Actions Secrets 中配置 `WORKBUDDY_REFRESH_TOKEN`、`BARK_URL` 和可选的 `WORKBUDDY_NOTIFY`。
+- 工作流采用只读权限，不持久化 checkout 凭据，不提交运行状态或刷新令牌，也不缓存福利状态。
+- 国内版请求启用 HTTPS 证书验证；证书异常时应检查服务端及信任链，不应关闭验证。
+- 公开运行日志仍需审查；不要开启调试输出或上传凭据文件。
+- 刷新令牌轮换后可能需要手动更新 Secret。移除福利状态缓存会失去跨运行的本地防重复记录，需核实服务端任务状态。
+- 同步上游前审查工作流及脚本差异，避免覆盖安全设置。
