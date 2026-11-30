@@ -10,7 +10,7 @@ on:
   workflow_dispatch:          # 支持手动触发
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: workbuddy
@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -33,14 +35,6 @@ jobs:
 
       - name: Install deps
         run: pip install requests
-
-      - name: Restore benefit guard
-        uses: actions/cache@v4
-        with:
-          path: workbuddy_benefit_state.json
-          key: workbuddy-benefit-state-${{ github.run_id }}
-          restore-keys: |
-            workbuddy-benefit-state-
 
       - name: Detect account config
         id: config
@@ -102,18 +96,3 @@ jobs:
         if: ${{ always() && steps.config.outputs.cn != 'true' && steps.config.outputs.intl != 'true' }}
         run: echo "::warning::未配置 WORKBUDDY_REFRESH_TOKEN 或 WORKBUDDY_INTL_TOKENS/WORKBUDDY_TOKEN，跳过签到。"
 
-      # ⚠️ 仅在【私有仓库】中持久化令牌/福利期次状态；公开仓库会跳过，避免 RT 泄露
-      - name: Persist runtime state (private repo only)
-        if: always() && github.event.repository.private == true
-        run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f wb_refresh_tokens.json 2>/dev/null || true
-          git add -f wb_intl_tokens.json 2>/dev/null || true
-          git add -f workbuddy_benefit_state.json 2>/dev/null || true
-          if git diff --cached --quiet; then
-            echo "运行状态无变化"
-          else
-            git commit -m "chore: 更新运行状态 [skip ci]"
-            git push
-          fi
