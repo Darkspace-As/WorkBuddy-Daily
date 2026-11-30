@@ -806,6 +806,7 @@ def refresh_one(rt, at=""):
     if d.get("code") == 0 and inner.get("accessToken"):
         new_at = inner["accessToken"]
         new_rt = inner.get("refreshToken") or rt
+        import os
         if os.environ.get("GITHUB_ACTIONS") == "true":
             for secret in (new_at, new_rt):
                 if isinstance(secret, str) and secret:
