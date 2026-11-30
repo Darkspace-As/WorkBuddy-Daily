@@ -445,7 +445,7 @@ def fetch_expert_marketplace():
         s = requests.Session()
         s.trust_env = False
         s.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-        r = s.get(EXPERT_MARKETPLACE_URL, timeout=15, verify=False)
+        r = s.get(EXPERT_MARKETPLACE_URL, timeout=15, verify=True)
         if r.status_code == 200:
             _expert_cache = r.json()
             return _expert_cache
@@ -799,7 +799,7 @@ def refresh_one(rt, at=""):
         if uid:
             headers["X-User-Id"] = uid
     s = requests.Session(); s.trust_env = False
-    r = s.post(REFRESH_URL, json={}, timeout=20, verify=False,
+    r = s.post(REFRESH_URL, json={}, timeout=20, verify=True,
                headers=headers)
     d = r.json()
     inner = d.get("data") or {}
@@ -1209,9 +1209,9 @@ def api_retry(s, method, url, body=None, retries=3, gap=1.0, **kw):
     for i in range(1, retries + 1):
         try:
             if method == "GET":
-                r = s.get(url, timeout=25, verify=False, **kw)
+                r = s.get(url, timeout=25, verify=True, **kw)
             else:
-                r = s.post(url, json=body, timeout=25, verify=False, **kw)
+                r = s.post(url, json=body, timeout=25, verify=True, **kw)
             if 500 <= r.status_code < 600 and i < retries:
                 last_err = RuntimeError("http %s" % r.status_code)
                 time.sleep(gap * i)
@@ -1314,7 +1314,7 @@ def nickname_of(tok):
 
 def prog(s, code):
     try:
-        r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=False).json()
+        r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=True).json()
         for t in r.get("data", {}).get("tasks", []):
             if t.get("task_code") == code:
                 pr = t.get("progress") or {}
@@ -1328,7 +1328,7 @@ def _growth_task_rows(s, headers=None, path="/v2/activity/growth/tasks"):
     """读取一份成长任务原始行；单源失败返回空列表。"""
     try:
         payload = s.get(BASE + path, timeout=25,
-                        verify=False, headers=headers).json() or {}
+                        verify=True, headers=headers).json() or {}
         rows = (payload.get("data") or {}).get("tasks", [])
         return [task for task in rows if isinstance(task, dict)]
     except Exception:
@@ -1446,7 +1446,7 @@ def _build_task_snapshot(s, log=None):
     for key, label, headers, path, required in sources:
         source = {"ok": False, "rows": [], "error": "", "required": required}
         try:
-            response = s.get(BASE + path, timeout=25, verify=False, headers=headers)
+            response = s.get(BASE + path, timeout=25, verify=True, headers=headers)
             status_code = int(getattr(response, "status_code", 200) or 200)
             if not 200 <= status_code < 300:
                 raise RuntimeError("HTTP %s" % status_code)
@@ -1695,7 +1695,7 @@ def _claim_readback(s, code, headers=None):
     for source_headers in sources:
         try:
             response = s.get(BASE + "/v2/activity/growth/tasks", timeout=25,
-                             verify=False, headers=source_headers)
+                             verify=True, headers=source_headers)
             payload = response.json() or {}
             status_code = int(getattr(response, "status_code", 0) or 0)
             if (not 200 <= status_code < 300
@@ -1793,11 +1793,11 @@ def _claim_receipt_is_confirmed(receipt):
 
 def claim(s, code, log):
     """M15 领奖：chat 域 400 时自动降级 web 域（x-client-platform: web）。"""
-    r = s.post(BASE + "/activity/growth/tasks/%s/claim" % code, json={}, timeout=20, verify=False)
+    r = s.post(BASE + "/activity/growth/tasks/%s/claim" % code, json={}, timeout=20, verify=True)
     if r.status_code == 400:
         # 降级 web 域
         r = s.post(BASE + "/activity/growth/tasks/%s/claim" % code, json={},
-                   timeout=20, verify=False,
+                   timeout=20, verify=True,
                    headers={"Origin": BASE, "Referer": BASE + "/profile/growth-center",
                             "x-client-platform": "web"})
     try:
@@ -1868,7 +1868,7 @@ def report(s, uid, nick, events, base=None, headers=None):
         out.append(env)
     try:
         r = s.post((base or BASE) + "/v2/report", json=out, timeout=15,
-                   headers=headers, verify=False)
+                   headers=headers, verify=True)
         return r.status_code
     except Exception:
         return 0
@@ -1894,7 +1894,7 @@ def _web_conversation_action(s, conversation_id, action):
         response = s.post(
             BASE + WEB_CONVERSATIONS_PATH + "/"
             + requests.utils.quote(str(conversation_id), safe="") + "/" + action,
-            json={}, timeout=15, verify=False)
+            json={}, timeout=15, verify=True)
         payload = response.json() or {}
         code = payload.get("code") if isinstance(payload, dict) else None
         return 200 <= response.status_code < 300 and code in (0, None)
@@ -1913,7 +1913,7 @@ def _web_conversation_prune(s, prefix, keep=WEB_CONVERSATION_PRUNE_KEEP):
         response = s.get(
             BASE + WEB_CONVERSATIONS_PATH,
             params={"page": 1, "pageSize": 50},
-            timeout=20, verify=False)
+            timeout=20, verify=True)
         payload = response.json() or {}
         data = payload.get("data") if isinstance(payload, dict) else {}
         rows = data.get("conversations") if isinstance(data, dict) else []
@@ -1951,7 +1951,7 @@ def _web_conversation_create(s, conv_name):
     body = {"name": conv_name + "-" + uuid.uuid4().hex[:8]}
     try:
         response = s.post(BASE + WEB_CONVERSATIONS_PATH, json=body,
-                          timeout=20, verify=False)
+                          timeout=20, verify=True)
         payload = response.json() or {}
     except Exception:
         return ""
@@ -1962,7 +1962,7 @@ def _web_conversation_create(s, conv_name):
         if freed:
             try:
                 response = s.post(BASE + WEB_CONVERSATIONS_PATH, json=body,
-                                  timeout=20, verify=False)
+                                  timeout=20, verify=True)
                 payload = response.json() or {}
                 data = payload.get("data") if isinstance(payload, dict) else None
                 conversation_id = (str(data.get("conversationId") or "")
@@ -1992,7 +1992,7 @@ def webchat2(s, conv_name, prompt, meta=None, model="glm-5.2"):
     txt = ""; srv_mid = ""
     finished = False
     try:
-        with s.post(BASE + "/console/chat/completions", json=payload, timeout=90, verify=False,
+        with s.post(BASE + "/console/chat/completions", json=payload, timeout=90, verify=True,
                     stream=True, headers=headers) as r:
             if not (200 <= r.status_code < 300):
                 return conv_id, txt, srv_mid
@@ -2307,7 +2307,7 @@ def _checkin_status(s):
     """
     try:
         return (s.post(BASE + "/v2/billing/meter/checkin-activity-status", json={}, timeout=20,
-                       verify=False).json().get("data") or {})
+                       verify=True).json().get("data") or {})
     except Exception:
         return {}
 
@@ -2342,7 +2342,7 @@ def _heatmap_today_score(s):
     try:
         payload = s.get(
             BASE + "/v2/activity/growth/heatmap",
-            timeout=20, verify=False).json() or {}
+            timeout=20, verify=True).json() or {}
         data = payload.get("data") or {}
         today_value = data.get("today")
         if isinstance(today_value, dict):
@@ -2505,7 +2505,7 @@ def t_daily_activity(s, uid, nick, log):
         log("   🔥每日活跃: 本地去重状态保存失败 %s" % str(exc)[:50])
     try:
         data = (s.get("https://copilot.tencent.com/activity/growth/streak",
-                      timeout=20, verify=False).json().get("data") or {})
+                      timeout=20, verify=True).json().get("data") or {})
         days = (data.get("streak") or {}).get("days")
         if days in (None, 0):
             log("   🔥每日活跃: 已上报，连登读数稍后刷新")
@@ -2828,7 +2828,7 @@ def t_accept_all(s, uid, nick, log, rows=None, done_codes=None):
     """
     if rows is None:
         try:
-            r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=False).json()
+            r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=True).json()
             rows = (r.get("data") or {}).get("tasks") or []
         except Exception as e:
             log("   📋批量接受读取任务失败: %s" % str(e)[:60])
@@ -2858,7 +2858,7 @@ def t_accept_all(s, uid, nick, log, rows=None, done_codes=None):
     bad = []
     try:
         r2 = s.post(BASE + "/v2/activity/growth/tasks/accept",
-                    json={"task_codes": todo}, timeout=20, verify=False)
+                    json={"task_codes": todo}, timeout=20, verify=True)
         d2 = r2.json()
         for x in ((d2.get("data") or {}).get("results") or []):
             if isinstance(x, dict) and x.get("task_code"):
@@ -3011,7 +3011,7 @@ def _fetch_hp_theme(s):
         d = s.post(BASE + "/v2/operation-platform/appearance/resources",
                    json={"platform": "client", "kind": "theme",
                          "version": DESKTOP_VERSION_CN, "lang": "zh-CN"},
-                   timeout=20, verify=False).json()
+                   timeout=20, verify=True).json()
         for x in ((d.get("data") or {}).get("resources") or []):
             nm = x.get("name") or ""
             if "和平精英" in nm or "pubg" in (x.get("id") or "").lower():
@@ -3034,7 +3034,7 @@ def t_theme(s, uid, nick, log):
         return
     key, meta = _fetch_hp_theme(s)
     r = s.post(BASE + "/portal/user-asset/appearance/set", json={"kind": "theme", "resource_key": key},
-               timeout=20, verify=False)
+               timeout=20, verify=True)
     if r.json().get("code") == 0:
         time.sleep(2)
         report(s, uid, nick, [{"eventCode": "appearance_skin_apply", "action": "apply",
@@ -3158,7 +3158,7 @@ def t_expert_5(s, uid, nick, log):
 def _fetch_scenes(s):
     """GET /console/as/support/scenes → [(id, name)]；拉不到则用内置表（实测线上 id）。"""
     try:
-        r = s.get(BASE + "/console/as/support/scenes?locale=zh-CN", timeout=20, verify=False).json()
+        r = s.get(BASE + "/console/as/support/scenes?locale=zh-CN", timeout=20, verify=True).json()
         out = [(str(x["id"]), x.get("name") or "")
                for x in ((r.get("data") or {}).get("scenes") or []) if x.get("id") is not None]
         if out:
@@ -3308,13 +3308,13 @@ def t_glm52(s, uid, nick, log):
 def t_lottery(s, uid, nick, log):
     """抽奖：查剩余次数并全部抽完"""
     try:
-        r = s.get(BASE + "/v2/activity/growth/lottery/chances", timeout=20, verify=False).json()
+        r = s.get(BASE + "/v2/activity/growth/lottery/chances", timeout=20, verify=True).json()
         cd = r.get("data", {})
         chances = cd.get("balance", cd.get("chances", cd.get("remaining", 0)))
         if not chances:   # 备用口径：/lottery/summary 的 chances
             try:
                 sd = s.get(BASE + "/v2/activity/growth/lottery/summary", timeout=20,
-                         verify=False).json().get("data") or {}
+                         verify=True).json().get("data") or {}
                 chances = sd.get("chances", sd.get("balance", 0))
             except Exception:
                 chances = 0
@@ -3326,7 +3326,7 @@ def t_lottery(s, uid, nick, log):
             if i > 0:
                 time.sleep(2)
             rr = s.post(BASE + "/v2/activity/growth/lottery/draw",
-                        json={"client_token": "draw-" + str(uuid.uuid4())}, timeout=20, verify=False).json()
+                        json={"client_token": "draw-" + str(uuid.uuid4())}, timeout=20, verify=True).json()
             if rr.get("code") == 0:
                 dd = rr.get("data", {})
                 prize = str(dd.get("prize_name", dd.get("name", "?")))
@@ -3348,7 +3348,7 @@ def t_blindbox(s, uid, nick, log, travel_state=None):
         log("   📦盲盒: 旅行状态%s，跳过" % (state or "未知"))
         return 0
     try:
-        q = s.get(BASE + "/v2/activity/growth/buddy/quota", timeout=20, verify=False).json()
+        q = s.get(BASE + "/v2/activity/growth/buddy/quota", timeout=20, verify=True).json()
         qd = q.get("data", {})
         affordable = qd.get("affordable", 0)
         if not affordable or affordable <= 0:
@@ -3357,7 +3357,7 @@ def t_blindbox(s, uid, nick, log, travel_state=None):
         n = min(affordable, 5)
         got = []
         for _ in range(n):
-            rr = s.post(BASE + "/v2/activity/growth/buddy/open", json={"count": 1}, timeout=20, verify=False).json()
+            rr = s.post(BASE + "/v2/activity/growth/buddy/open", json={"count": 1}, timeout=20, verify=True).json()
             if rr.get("code") == 0:
                 results = rr.get("data", {}).get("results", [])
                 if results:
@@ -3377,7 +3377,7 @@ def t_blindbox(s, uid, nick, log, travel_state=None):
 def t_buddy_info(s, uid, nick, log):
     """Buddy 信息"""
     try:
-        r = s.get(BASE + "/v2/activity/growth/buddy/info", timeout=20, verify=False).json()
+        r = s.get(BASE + "/v2/activity/growth/buddy/info", timeout=20, verify=True).json()
         if r.get("code") == 0:
             b = r.get("data", {}).get("buddy", r.get("data", {}))
             log("   🐱Buddy: %s (%s)%s" % (b.get("name", "?"), b.get("rarity", ""),
@@ -3389,7 +3389,7 @@ def t_buddy_info(s, uid, nick, log):
 def _read_travel_status(s, log):
     """读取并校验旅行状态；未知状态返回 None，调用方不得继续开盒或派出。"""
     st = s.get(BASE + "/v2/activity/growth/buddy/travel/status",
-               timeout=20, verify=False).json()
+               timeout=20, verify=True).json()
     if not _api_code_ok(st.get("code")):
         log("   🐾旅行: 状态获取失败")
         return None
@@ -3404,7 +3404,7 @@ def _read_travel_status(s, log):
 def _travel_observe(s, uid, nick, log, claim_arrived):
     """读取旅行状态；启用旅行时领取 arrived 礼物并回读确认 idle。"""
     try:
-        vis = s.get(BASE + "/v2/activity/growth/buddy/visible", timeout=20, verify=False).json()
+        vis = s.get(BASE + "/v2/activity/growth/buddy/visible", timeout=20, verify=True).json()
         if _api_code_ok(vis.get("code")):
             vd = vis.get("data") or {}
             if not vd.get("buddy_visible", True) or not vd.get("has_buddy", True):
@@ -3425,7 +3425,7 @@ def _travel_observe(s, uid, nick, log, claim_arrived):
                 return None
             claim_response = s.post(
                 BASE + "/v2/activity/growth/buddy/travel/claim",
-                json={"record_id": record_id}, timeout=20, verify=False)
+                json={"record_id": record_id}, timeout=20, verify=True)
             try:
                 rr = claim_response.json() or {}
             except Exception:
@@ -3477,13 +3477,13 @@ def t_travel_depart(s, uid, nick, log, travel_state=None):
         log("   🐾旅行: 今日次数已用尽")
         return False
     try:
-        cfg = s.get(BASE + "/v2/activity/growth/buddy/travel/config", timeout=20, verify=False).json()
+        cfg = s.get(BASE + "/v2/activity/growth/buddy/travel/config", timeout=20, verify=True).json()
         locs = (cfg.get("data") or {}).get("locations", [])
         if not locs:
             log("   🐾旅行: 无目的地")
             return False
         rr = s.post(BASE + "/v2/activity/growth/buddy/travel/depart",
-                    json={"location_id": locs[0].get("id")}, timeout=20, verify=False).json()
+                    json={"location_id": locs[0].get("id")}, timeout=20, verify=True).json()
         if rr.get("code") == 0:
             remain = max(0, (rr.get("data", {}).get("arrive_at", 0) - rr.get("data", {}).get("server_now", 0)) // 3600)
             log("   🐾旅行: ✅已出发，约%s小时后到达（下次运行自动领取）" % remain)
@@ -3525,7 +3525,7 @@ def t_redeem(s, uid, nick, log, streak_days=None):
     tiers = [("7d", 7, "入门"), ("14d", 14, "进阶"), ("28d", 28, "巅峰")]
     status = {}
     try:
-        stt = s.get(BASE + "/v2/activity/growth/streak", timeout=20, verify=False).json().get("data") or {}
+        stt = s.get(BASE + "/v2/activity/growth/streak", timeout=20, verify=True).json().get("data") or {}
         rs = stt.get("redemption_status") or {}
         status = {"7d": rs.get("tier_7d_status", ""), "14d": rs.get("tier_14d_status", ""),
                   "28d": rs.get("tier_28d_status", "")}
@@ -3534,7 +3534,7 @@ def t_redeem(s, uid, nick, log, streak_days=None):
     if not any(status.values()):   # 备用口径：/redeem/summary 的 starter/advanced/legendary_status
         try:
             rm = s.get(BASE + "/v2/activity/growth/redeem/summary", timeout=20,
-                     verify=False).json().get("data") or {}
+                     verify=True).json().get("data") or {}
             for tier, key in (("7d", "starter"), ("14d", "advanced"), ("28d", "legendary")):
                 if rm.get(key + "_status"):
                     status[tier] = rm[key + "_status"]
@@ -3549,7 +3549,7 @@ def t_redeem(s, uid, nick, log, streak_days=None):
             continue
         rr = s.post(BASE + "/v2/activity/growth/redeem",
                     json={"tier": tier, "client_token": "redeem-" + tier + "-" + str(uuid.uuid4())},
-                    timeout=20, verify=False).json()
+                    timeout=20, verify=True).json()
         code = rr.get("code", -1)
         if code == 0:
             d = rr.get("data", {})
@@ -3564,7 +3564,7 @@ def t_redeem(s, uid, nick, log, streak_days=None):
 
 def t_badges(s, uid, nick, log):
     try:
-        r = s.get(BASE + "/v2/activity/growth/badges", timeout=20, verify=False).json()
+        r = s.get(BASE + "/v2/activity/growth/badges", timeout=20, verify=True).json()
         badges = r.get("data", {}).get("badges", r.get("data", {}).get("list", []))
         earned = sum(1 for b in badges if isinstance(b, dict) and b.get("earned"))
         log("   🏅徽章: %s个" % earned)
@@ -3880,13 +3880,13 @@ def t_desktop_tasks(s, uid, nick, tok, log, need_rich, need_skill):
         log("   🖥️ 桌面换血流程启动（结束后自动还原认证并重启桌面端）...")
         if need_skill:
             try:
-                src_ = s.get(BASE + "/console/as/marketplace/sources", timeout=20, verify=False).json()
+                src_ = s.get(BASE + "/console/as/marketplace/sources", timeout=20, verify=True).json()
                 srcs = (src_.get("data") or {}).get("sources") or []
                 mid = srcs[0].get("id") if srcs else None
                 if mid:
                     s.post(BASE + "/console/as/user/plugins/install",
                            json={"plugin_name": SKILL_NAME, "marketplace_id": mid, "version": "latest"},
-                           timeout=30, verify=False)
+                           timeout=30, verify=True)
             except Exception:
                 pass
         ensure_local_skill()
@@ -3961,13 +3961,13 @@ def _desktop_fingerprint_fallback(s, uid, nick, log, need_rich, need_skill):
     if need_skill:
         # 技能：先用 API 安装，再发「真实对话 + skill_info」事件链
         try:
-            src_ = s.get(BASE + "/console/as/marketplace/sources", timeout=20, verify=False).json()
+            src_ = s.get(BASE + "/console/as/marketplace/sources", timeout=20, verify=True).json()
             srcs = (src_.get("data") or {}).get("sources") or []
             mkid = srcs[0].get("id") if srcs else None
             if mkid:
                 s.post(BASE + "/console/as/user/plugins/install",
                        json={"plugin_name": SKILL_NAME, "marketplace_id": mkid, "version": "latest"},
-                       timeout=30, verify=False)
+                       timeout=30, verify=True)
         except Exception:
             pass
         try:
@@ -4259,9 +4259,9 @@ def t_makeup(s, uid, nick, log):
     """补签卡：按服务端日历选断点，每轮默认只补最近一张。"""
     try:
         streak_response = s.get(
-            BASE + "/v2/activity/growth/streak", timeout=20, verify=False)
+            BASE + "/v2/activity/growth/streak", timeout=20, verify=True)
         heatmap_response = s.get(
-            BASE + "/v2/activity/growth/heatmap", timeout=20, verify=False)
+            BASE + "/v2/activity/growth/heatmap", timeout=20, verify=True)
         streak_body = streak_response.json() or {}
         heatmap_body = heatmap_response.json() or {}
         current_streak = _dig(streak_body, "streak")
@@ -4290,7 +4290,7 @@ def t_makeup(s, uid, nick, log):
         for target_date in candidates[:use_count]:
             response = s.post(
                 BASE + "/v2/activity/growth/makeup-cards/use",
-                json={"target_date": target_date}, timeout=20, verify=False)
+                json={"target_date": target_date}, timeout=20, verify=True)
             try:
                 payload = response.json() or {}
             except Exception:
@@ -4306,7 +4306,7 @@ def t_makeup(s, uid, nick, log):
 
         if repaired:
             fresh = s.get(
-                BASE + "/v2/activity/growth/streak", timeout=20, verify=False).json() or {}
+                BASE + "/v2/activity/growth/streak", timeout=20, verify=True).json() or {}
             fresh_streak = _dig(fresh, "streak")
             current_days = (fresh_streak.get("days")
                             if isinstance(fresh_streak, dict) else current_days)
@@ -4324,11 +4324,11 @@ def has_buddy(s):
     返回 True / False / None（None = 查询失败，状态未知）。
     """
     try:
-        v = s.get(BASE + "/v2/activity/growth/buddy/visible", timeout=20, verify=False).json()
+        v = s.get(BASE + "/v2/activity/growth/buddy/visible", timeout=20, verify=True).json()
         d = v.get("data") or {}
         if "has_buddy" in d:
             return bool(d.get("has_buddy"))
-        info = s.get(BASE + "/v2/activity/growth/buddy/info", timeout=20, verify=False).json()
+        info = s.get(BASE + "/v2/activity/growth/buddy/info", timeout=20, verify=True).json()
         return bool((info.get("data") or {}).get("buddy"))
     except Exception:
         return None
@@ -4349,9 +4349,9 @@ def ensure_first_buddy(s, uid, nick, log):
         report(s, uid, nick, [{"eventCode": "buddy_agreement_view", "timestamp": int(time.time() * 1000)}])
         time.sleep(2)
         s.post(BASE + "/v2/activity/growth/buddy/agreement", json={"agree": True},
-               timeout=20, verify=False)
+               timeout=20, verify=True)
         time.sleep(WRITE_GAP)
-        r = s.post(BASE + "/v2/activity/growth/buddy/first", json={}, timeout=20, verify=False).json()
+        r = s.post(BASE + "/v2/activity/growth/buddy/first", json={}, timeout=20, verify=True).json()
         credit = (r.get("data") or {}).get("credit", 0)
         energy = (r.get("data") or {}).get("energy", 0)
         log("   🐱首只Buddy: %s (credit=+%s energy=+%s)" % (
@@ -4855,7 +4855,7 @@ def mp_report(s, uid, nick, events, env_extra=None):
         hdr["X-User-Id"] = uid
     try:
         r = s2.post("https://www.codebuddy.cn/v2/report", json=arr,
-                    headers=hdr, timeout=20, verify=False)
+                    headers=hdr, timeout=20, verify=True)
         return r.status_code
     except Exception:
         return 0
@@ -4925,10 +4925,10 @@ def _campaign_call(s, uid, method, path, body=None):
     try:
         if method == "GET":
             r = s2.get(CAMPAIGN_BASE + path, headers=_campaign_headers(s, uid),
-                       timeout=20, verify=False)
+                       timeout=20, verify=True)
         else:
             r = s2.post(CAMPAIGN_BASE + path, headers=_campaign_headers(s, uid),
-                        json=body or {}, timeout=20, verify=False)
+                        json=body or {}, timeout=20, verify=True)
         return r.status_code, (r.json() if r.content else {})
     except Exception:
         return 0, {}
@@ -5456,7 +5456,7 @@ def _mp_pick_expert(s):
 def _mp_prog(s, code):
     """小程序口径查询任务（需 X-Client-Platform: miniprogram，否则任务不下发）。"""
     try:
-        r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=False, headers=MP_HEADER)
+        r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=True, headers=MP_HEADER)
         for t in r.json().get("data", {}).get("tasks", []):
             if t.get("task_code") == code:
                 pr = t.get("progress") or {}
@@ -5470,7 +5470,7 @@ def _mp_accept_res(s, code):
     """小程序口径 accept，返回 (ok, status, message)。缺 mp 头会返回 task not found。"""
     try:
         r = s.post(BASE + "/v2/activity/growth/tasks/accept", json={"task_codes": [code]},
-                   timeout=20, verify=False, headers=MP_HEADER)
+                   timeout=20, verify=True, headers=MP_HEADER)
         d = r.json()
         results = (d.get("data") or {}).get("results") or []
         status = (results[0].get("status") or "") if results else (d.get("msg") or "")
@@ -5502,7 +5502,7 @@ def _mp_claim(s, code, log):
     """小程序口径领奖（缺头会 400）。"""
     try:
         r = s.post(BASE + "/activity/growth/tasks/%s/claim" % code, json={},
-                   timeout=20, verify=False, headers=MP_HEADER)
+                   timeout=20, verify=True, headers=MP_HEADER)
         payload = r.json() or {}
         ok, data, message = _claim_response_ok(r, payload)
         http_ok = (200 <= r.status_code < 300
@@ -5558,7 +5558,7 @@ def _mp_task_row(s, code):
     "task locked until <日期>"），此时上报与领奖都无意义且会被判无效。
     """
     try:
-        r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=False, headers=MP_HEADER)
+        r = s.get(BASE + "/v2/activity/growth/tasks", timeout=25, verify=True, headers=MP_HEADER)
         for t in r.json().get("data", {}).get("tasks", []):
             if t.get("task_code") == code:
                 return t
@@ -5877,7 +5877,7 @@ def _create_skill_share_channel(s, uid, skill):
     }
     response = s.post(
         SKILL_SHARE_CHANNEL_URL, json=body, headers=headers,
-        timeout=30, verify=False,
+        timeout=30, verify=True,
     )
     try:
         payload = response.json() or {}
@@ -6050,7 +6050,7 @@ def t_unknown_tasks(s, uid, nick, log, snapshot=None):
         )
         for headers, label, path in sources:
             try:
-                r = s.get(BASE + path, timeout=25, verify=False,
+                r = s.get(BASE + path, timeout=25, verify=True,
                           headers=headers).json()
                 batch = (r.get("data") or {}).get("tasks") or []
             except Exception as e:
@@ -6148,7 +6148,7 @@ def claim_ready_tasks(s, log):
     def collect(headers=None, mp=False):
         try:
             response = s.get(BASE + "/v2/activity/growth/tasks", timeout=25,
-                             verify=False, headers=headers)
+                             verify=True, headers=headers)
             payload = response.json() or {}
             rows = (payload.get("data") or {}).get("tasks", [])
         except Exception as exc:
@@ -6447,7 +6447,7 @@ def report_desktop_events(s, uid, nick, events):
     s2 = requests.Session(); s2.trust_env = False
     try:
         r = s2.post(DESKTOP_BASE + "/v2/report", json=arr, headers=hdr,
-                    timeout=20, verify=False)
+                    timeout=20, verify=True)
         return r.status_code
     except Exception:
         return 0
@@ -6479,7 +6479,7 @@ def _accept_with_verify(s, code, log):
     for attempt in (1, 2):
         try:
             r = s.post(BASE + "/v2/activity/growth/tasks/accept",
-                       json={"task_codes": [code]}, timeout=20, verify=False)
+                       json={"task_codes": [code]}, timeout=20, verify=True)
             try:
                 d = r.json()
             except Exception as exc:
@@ -6558,7 +6558,7 @@ def run_account(idx, acc, do_desktop):
     # 先探成长域：企业版账号在这里就能识别（无个人成长体系），
     # 避免把上游 403 误报成「凭据失效」、也避免对注定被拒的端点空发请求。
     for probe_attempt in (1, 2):
-        rp = s.get(BASE + "/v2/activity/growth/profile", timeout=25, verify=False)
+        rp = s.get(BASE + "/v2/activity/growth/profile", timeout=25, verify=True)
         pj = _json_or_empty(rp)
         if probe_attempt == 1 and rp.status_code == 401:
             if _refresh_account_once(acc, log):
@@ -6597,9 +6597,9 @@ def run_account(idx, acc, do_desktop):
     usage = queryUsage(s)
     prof = pj.get("data", {}) or {}
     energy = (_json_or_empty(s.get(BASE + "/v2/activity/growth/energy", timeout=25,
-                                            verify=False)).get("data") or {}).get("balance")
+                                            verify=True)).get("data") or {}).get("balance")
     streak = ((_json_or_empty(s.get(BASE + "/v2/activity/growth/streak", timeout=25,
-                                             verify=False)).get("data") or {}).get("streak") or {})
+                                             verify=True)).get("data") or {}).get("streak") or {})
     summary["credits"] = credits
     summary["credits_before"] = credit_meta.get("total_remain")
     summary["credits_expiry"] = credit_meta.get("expiry_line")
@@ -6611,7 +6611,7 @@ def run_account(idx, acc, do_desktop):
     log("💰 积分: %s" % credits)
     log("📊 用量: %s" % usage)
     try:
-        hm = s.get(BASE + "/v2/activity/growth/heatmap", timeout=20, verify=False).json()
+        hm = s.get(BASE + "/v2/activity/growth/heatmap", timeout=20, verify=True).json()
         cells = hm.get("data", {}).get("cells", [])
         signed = sum(1 for c in cells if isinstance(c, dict) and c.get("score", 0) > 0)
     except Exception:
@@ -6784,13 +6784,13 @@ def run_account(idx, acc, do_desktop):
         summary["credits_delta"] = float(after) - float(before)
     # 终态
     st_all = (_json_or_empty(s.get(BASE + "/v2/activity/growth/tasks", timeout=25,
-                                      verify=False)).get("data") or {}).get("tasks", [])
+                                      verify=True)).get("data") or {}).get("tasks", [])
     claim_receipts = getattr(s, "_workbuddy_claim_receipts", {})
     _log_task_expiry_reminders(st_all, log, receipts=claim_receipts)
     done, rest = _summarize_task_completion(
         st_all, claim_receipts)
     prof2 = (_json_or_empty(s.get(BASE + "/v2/activity/growth/profile", timeout=25,
-                                       verify=False)).get("data") or {})
+                                       verify=True)).get("data") or {})
     source_counts = {
         key: len((source or {}).get("rows") or [])
         for key, source in (task_snapshot.get("sources") or {}).items()
@@ -6910,7 +6910,7 @@ def _wecom_notify(title, content):
     try:
         s = requests.Session(); s.trust_env = False
         r = s.post(url, json={"msgtype": "text", "text": {"content": msg}},
-                   timeout=20, verify=False)
+                   timeout=20, verify=True)
         d = r.json()
         if d.get("errcode") == 0:
             print("📢 企业微信推送成功")
@@ -6930,7 +6930,7 @@ def _bark_notify(title, content):
     try:
         s = requests.Session(); s.trust_env = False
         r = s.post(url, json={"title": title, "body": content, "group": "WorkBuddy"},
-                   timeout=20, verify=False)
+                   timeout=20, verify=True)
         d = r.json()
         if d.get("code") == 200:
             print("📢 Bark 推送成功")
@@ -6957,7 +6957,7 @@ def _wxpusher_notify(title, content):
         r = s.post("https://wxpusher.zjiecode.com/api/send/message",
                    json={"appToken": token, "content": content, "summary": title[:100],
                          "contentType": 1, "uids": uids, "verifyPayType": 0},
-                   timeout=20, verify=False)
+                   timeout=20, verify=True)
         d = r.json()
         if d.get("code") == 1000:
             items = d.get("data") or []
@@ -6986,7 +6986,7 @@ def send_notify(title, content):
         s = requests.Session(); s.trust_env = False
         r = s.post("https://www.pushplus.plus/send",
                    json={"token": token, "title": title, "content": content, "template": "txt"},
-                   timeout=20, verify=False)
+                   timeout=20, verify=True)
         d = r.json()
         if d.get("code") == 200:
             print("📢 推送成功")
@@ -7017,7 +7017,7 @@ def _dingtalk_notify(title, content):
                                             requests.utils.quote(sign))
         s = requests.Session(); s.trust_env = False
         r = s.post(url, json={"msgtype": "text", "text": {"content": "%s\n%s" % (title, content)}},
-                   timeout=20, verify=False)
+                   timeout=20, verify=True)
         d = r.json()
         if d.get("errcode") == 0:
             print("📢 钉钉推送成功")
@@ -7049,7 +7049,7 @@ def _serverchan_notify(title, content):
         content = content[:30000] + "\n...(内容过长已截断)"
     try:
         s = requests.Session(); s.trust_env = False
-        r = s.post(url, data={"title": title, "desp": content}, timeout=20, verify=False)
+        r = s.post(url, data={"title": title, "desp": content}, timeout=20, verify=True)
         d = r.json()
         if d.get("code") == 0:
             print("📢 Server酱 推送成功")
@@ -7080,7 +7080,7 @@ def _ql_open_token():
     try:
         s = requests.Session(); s.trust_env = False
         r = s.get(_ql_base() + "/open/auth/token",
-                  params={"client_id": cid, "client_secret": sec}, timeout=15, verify=False)
+                  params={"client_id": cid, "client_secret": sec}, timeout=15, verify=True)
         return ((r.json() or {}).get("data") or {}).get("token", "")
     except Exception:
         return ""
@@ -7107,7 +7107,7 @@ def _ql_notify(title, content):
         try:
             s = requests.Session(); s.trust_env = False
             r = s.put(base + "/open/system/notify", json=payload,
-                      headers={"Authorization": "Bearer " + open_tok}, timeout=20, verify=False)
+                      headers={"Authorization": "Bearer " + open_tok}, timeout=20, verify=True)
             d = r.json() if r.content else {}
             if r.status_code == 200 and str(d.get("code")) in ("200", "0"):
                 print("📢 青龙通知推送成功（应用授权）")
@@ -7137,7 +7137,7 @@ def _ql_notify(title, content):
                 s = requests.Session(); s.trust_env = False
                 url = base + path + (("?token=" + token) if use_query else "")
                 hdrs = {} if use_query else {"Authorization": "Bearer " + token}
-                r = s.post(url, json=payload, headers=hdrs, timeout=20, verify=False)
+                r = s.post(url, json=payload, headers=hdrs, timeout=20, verify=True)
                 d = r.json() if r.content else {}
                 if r.status_code == 200 and str(d.get("code")) in ("200", "0"):
                     print("📢 青龙通知推送成功")
