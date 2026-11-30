@@ -54,6 +54,24 @@ jobs:
             echo "intl=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Mask configured credential components
+        if: steps.config.outputs.cn == 'true'
+        env:
+          WORKBUDDY_REFRESH_TOKEN: ${{ secrets.WORKBUDDY_REFRESH_TOKEN }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          for line in os.environ.get("WORKBUDDY_REFRESH_TOKEN", "").splitlines():
+              for value in line.strip().split(":"):
+                  if value:
+                      print("::add-mask::" + value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
+          for value in urlsplit(os.environ.get("BARK_URL", "")).path.split("/"):
+              if value:
+                  print("::add-mask::" + value.replace("%", "%25"))
+          PY
+
       - name: Run WorkBuddy
         if: steps.config.outputs.cn == 'true'
         env:
